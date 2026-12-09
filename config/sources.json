@@ -1,0 +1,182 @@
+[
+  {
+    "id": "ieee_spectrum",
+    "name": "IEEE Spectrum",
+    "region": "US",
+    "language": "en",
+    "url": "https://spectrum.ieee.org/feeds/feed.rss",
+    "category": "Robotics / Aerospace / Engineering",
+    "enabled": true
+  },
+  {
+    "id": "urgent_communications",
+    "name": "Urgent Communications",
+    "region": "US",
+    "language": "en",
+    "url": "https://urgentcomm.com/rss.xml",
+    "category": "Emergency Communications / Public Safety",
+    "enabled": true
+  },
+  {
+    "id": "spacenews",
+    "name": "SpaceNews",
+    "region": "US",
+    "language": "en",
+    "url": "https://spacenews.com/feed/",
+    "category": "Satellite / Space Tech",
+    "enabled": true
+  },
+  {
+    "id": "mit_technology_review",
+    "name": "MIT Technology Review",
+    "region": "US",
+    "language": "en",
+    "url": "https://www.technologyreview.com/feed/",
+    "category": "Deep Tech / Climate / AI",
+    "enabled": true
+  },
+  {
+    "id": "techcrunch",
+    "name": "TechCrunch",
+    "region": "US",
+    "language": "en",
+    "url": "https://techcrunch.com/feed/",
+    "category": "Startups / Climate & Robotics",
+    "enabled": true
+  },
+  {
+    "id": "nasa_earth_observatory",
+    "name": "NASA Earth Observatory",
+    "region": "US",
+    "language": "en",
+    "url": "https://earthobservatory.nasa.gov/feeds/earth-observatory.rss",
+    "category": "Earth Observation / Natural Hazards",
+    "enabled": true
+  },
+  {
+    "id": "esa_earth_observation",
+    "name": "ESA Earth Observation",
+    "region": "EU",
+    "language": "en",
+    "url": "https://www.esa.int/rss/earth-observation-programmes.rss",
+    "category": "Earth Observation / Satellites",
+    "enabled": true
+  },
+  {
+    "id": "robohub",
+    "name": "Robohub",
+    "region": "EU",
+    "language": "en",
+    "url": "https://robohub.org/feed/",
+    "category": "Robotics / Rescue Robots",
+    "enabled": true
+  },
+  {
+    "id": "sifted",
+    "name": "Sifted",
+    "region": "EU",
+    "language": "en",
+    "url": "https://sifted.eu/feed/",
+    "category": "European Deep Tech Startups",
+    "enabled": true
+  },
+  {
+    "id": "the_register",
+    "name": "The Register",
+    "region": "EU",
+    "language": "en",
+    "url": "https://www.theregister.com/headlines.atom",
+    "category": "IT / Infrastructure / Space",
+    "enabled": true
+  },
+  {
+    "id": "krasia",
+    "name": "KrASIA",
+    "region": "CN",
+    "language": "en",
+    "url": "https://console.kr-asia.com/feed",
+    "category": "China & Asia Tech / Hardware",
+    "enabled": true
+  },
+  {
+    "id": "dronexl",
+    "name": "DroneXL",
+    "region": "CN",
+    "language": "en",
+    "url": "https://dronexl.co/feed/",
+    "category": "Drones / UAV / Firefighting",
+    "enabled": true
+  },
+  {
+    "id": "etnews",
+    "name": "ETNews",
+    "region": "KR",
+    "language": "ko",
+    "url": "https://rss.etnews.com/Section901.xml",
+    "category": "Korea Electronics / IT / Mobility",
+    "enabled": true
+  },
+  {
+    "id": "zdnet_korea",
+    "name": "ZDNET Korea",
+    "region": "KR",
+    "language": "ko",
+    "url": "https://feeds.feedburner.com/zdkorea",
+    "category": "Korea Tech / AI / Telecom",
+    "enabled": true
+  },
+  {
+    "id": "analytics_india_magazine",
+    "name": "Analytics India Magazine",
+    "region": "IN",
+    "language": "en",
+    "url": "https://analyticsindiamag.com/feed/",
+    "category": "India AI / Data / Deep Tech",
+    "enabled": true
+  },
+  {
+    "id": "risktaisaku",
+    "name": "リスク対策.com",
+    "region": "JP",
+    "language": "ja",
+    "url": "https://www.risktaisaku.com/list/feed/rss",
+    "category": "防災・危機管理・BCP",
+    "enabled": true
+  },
+  {
+    "id": "science_portal",
+    "name": "Science Portal (JST)",
+    "region": "JP",
+    "language": "ja",
+    "url": "https://scienceportal.jst.go.jp/feed/rss.xml",
+    "category": "科学技術・災害・防災",
+    "enabled": true
+  },
+  {
+    "id": "itmedia_news",
+    "name": "ITmedia NEWS",
+    "region": "JP",
+    "language": "ja",
+    "url": "https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml",
+    "category": "国内IT・テクノロジー速報",
+    "enabled": true
+  },
+  {
+    "id": "ktai_watch",
+    "name": "ケータイ Watch (Impress)",
+    "region": "JP",
+    "language": "ja",
+    "url": "https://k-tai.watch.impress.co.jp/data/rss/1.0/ktw/feed.rdf",
+    "category": "モバイル・衛星通信・緊急速報",
+    "enabled": true
+  },
+  {
+    "id": "nikkei_xtech",
+    "name": "日経クロステック",
+    "region": "JP",
+    "language": "ja",
+    "url": "https://xtech.nikkei.com/rss/index.rdf",
+    "category": "IT・インフラ・建設・モビリティ",
+    "enabled": true
+  }
+]
