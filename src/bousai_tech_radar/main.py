@@ -92,7 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--model",
         type=str,
         default=None,
-        help="Override Gemini model name (defaults to GEMINI_MODEL env var or gemini-2.5-flash).",
+        help="Override Gemini model name (defaults to GEMINI_MODEL env var or gemini-3.5-flash).",
     )
     parser.add_argument(
         "-v",

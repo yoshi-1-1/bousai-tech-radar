@@ -106,7 +106,10 @@ def test_trim_post_draft_to_x_limit_preserves_url_and_caps_weight() -> None:
     assert trimmed.render().endswith(long_url)
 
 
-def test_curate_articles_single_call_and_url_integrity() -> None:
+def test_curate_articles_single_call_and_url_integrity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
     candidates = [_make_validated(0), _make_validated(1), _make_validated(2)]
     payload = json.dumps(
         {
@@ -139,6 +142,7 @@ def test_curate_articles_single_call_and_url_integrity() -> None:
 
     drafts = curate_articles(candidates, limit=3, client=fake)
     assert len(fake.calls) == 1
+    assert fake.calls[0]["model"] == "gemini-3.5-flash"
     assert len(drafts) == 2
     assert drafts[0].url == candidates[1].final_url
     assert drafts[1].url == candidates[0].final_url
