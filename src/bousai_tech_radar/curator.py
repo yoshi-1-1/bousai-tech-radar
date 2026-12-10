@@ -15,7 +15,7 @@ from bousai_tech_radar.models import PostDraft, ValidatedArticle
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 X_MAX_WEIGHTED_LENGTH = 280  # 140 full-width Japanese characters
 X_URL_WEIGHTED_LENGTH = 23  # Every http(s) URL counts as 23 half-width units on X
 X_SINGLE_NEWLINE_WEIGHT = 1

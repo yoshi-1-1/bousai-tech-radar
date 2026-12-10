@@ -142,7 +142,7 @@ def test_curate_articles_single_call_and_url_integrity(
 
     drafts = curate_articles(candidates, limit=3, client=fake)
     assert len(fake.calls) == 1
-    assert fake.calls[0]["model"] == "gemini-3.5-flash"
+    assert fake.calls[0]["model"] == "gemini-3.5-flash-lite"
     assert len(drafts) == 2
     assert drafts[0].url == candidates[1].final_url
     assert drafts[1].url == candidates[0].final_url

@@ -32,7 +32,7 @@ bousai-tech-radar --dry-run --hours 48 --limit 5
 bousai-tech-radar
 
 # Geminiモデルを明示的に上書きする場合
-bousai-tech-radar --dry-run --model gemini-3.5-flash
+bousai-tech-radar --dry-run --model gemini-3.5-flash-lite
 ```
 
 ## GitHub Actions 定期実行（サーバーレス・コストゼロ）
