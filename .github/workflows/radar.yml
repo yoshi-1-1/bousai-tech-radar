@@ -1,7 +1,7 @@
 name: Bousai Tech Radar
 
 on:
-  schedule:
+  workflow_dispatch:
     # Run daily at 22:00 UTC (07:00 JST)
     - cron: "15 10 * * *"
   workflow_dispatch:
