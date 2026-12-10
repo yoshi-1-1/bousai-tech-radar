@@ -5,9 +5,11 @@ from __future__ import annotations
 import logging
 import os
 import re
-from typing import Protocol, Sequence
+import time
+from typing import Callable, Protocol, Sequence
 
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel, Field
 
@@ -16,6 +18,24 @@ from bousai_tech_radar.models import PostDraft, ValidatedArticle
 logger = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash",
+    "gemini-3-flash",
+    "gemini-2.5-flash",
+)
+RETRYABLE_HTTP_STATUS_CODES: frozenset[int] = frozenset({429, 503})
+RETRYABLE_ERROR_MARKERS: tuple[str, ...] = (
+    "503",
+    "unavailable",
+    "429",
+    "resource_exhausted",
+    "too many requests",
+    "overloaded",
+    "rate limit",
+)
+DEFAULT_MAX_RETRIES_PER_MODEL = 2
+DEFAULT_BASE_RETRY_DELAY = 3.0
+
 X_MAX_WEIGHTED_LENGTH = 280  # 140 full-width Japanese characters
 X_URL_WEIGHTED_LENGTH = 23  # Every http(s) URL counts as 23 half-width units on X
 X_SINGLE_NEWLINE_WEIGHT = 1
@@ -292,24 +312,143 @@ def _build_shorten_prompt(overflows: Sequence[tuple[int, PostDraft]]) -> str:
     return "\n".join(lines)
 
 
+def is_retryable_gemini_error(exc: Exception) -> bool:
+    """Return True if an exception indicates a transient 503 UNAVAILABLE or 429 rate-limit error."""
+    if isinstance(exc, genai_errors.APIError):
+        if exc.code in RETRYABLE_HTTP_STATUS_CODES:
+            return True
+
+    for attr in ("code", "status_code"):
+        val = getattr(exc, attr, None)
+        if isinstance(val, int) and val in RETRYABLE_HTTP_STATUS_CODES:
+            return True
+
+    response = getattr(exc, "response", None)
+    resp_status = getattr(response, "status_code", None)
+    if isinstance(resp_status, int) and resp_status in RETRYABLE_HTTP_STATUS_CODES:
+        return True
+
+    message = str(exc).lower()
+    return any(marker in message for marker in RETRYABLE_ERROR_MARKERS)
+
+
+def _resolve_model_chain(
+    primary_model: str | None,
+    fallback_models: Sequence[str] | None,
+) -> list[str]:
+    primary = (primary_model or os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+
+    if fallback_models is not None:
+        raw_fallbacks: Sequence[str] = fallback_models
+    else:
+        env_fallbacks = os.getenv("GEMINI_FALLBACK_MODELS", "").strip()
+        if env_fallbacks:
+            raw_fallbacks = [m.strip() for m in env_fallbacks.split(",") if m.strip()]
+        else:
+            raw_fallbacks = FALLBACK_GEMINI_MODELS
+
+    chain: list[str] = []
+    for candidate in (primary, *raw_fallbacks):
+        cleaned = candidate.strip()
+        if cleaned and cleaned not in chain:
+            chain.append(cleaned)
+    return chain
+
+
+def _generate_with_retry_and_fallback(
+    client: StructuredContentClient,
+    *,
+    models: Sequence[str],
+    system_instruction: str,
+    prompt: str,
+    response_schema: type[BaseModel],
+    max_retries_per_model: int = DEFAULT_MAX_RETRIES_PER_MODEL,
+    base_retry_delay: float = DEFAULT_BASE_RETRY_DELAY,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> tuple[str, str]:
+    """Call Gemini Structured Outputs with backoff retries on 503/429 and model fallback.
+
+    Returns:
+        Tuple of `(raw_json_text, used_model_name)`.
+    """
+    if not models:
+        raise ValueError("At least one Gemini model must be provided.")
+
+    last_error: Exception | None = None
+    attempts_per_model = max(1, max_retries_per_model + 1)
+
+    for model_idx, model_name in enumerate(models):
+        for attempt in range(attempts_per_model):
+            try:
+                raw_json = client.generate_structured(
+                    model=model_name,
+                    system_instruction=system_instruction,
+                    prompt=prompt,
+                    response_schema=response_schema,
+                )
+                return raw_json, model_name
+            except Exception as exc:
+                if not is_retryable_gemini_error(exc):
+                    raise
+
+                last_error = exc
+                if attempt < attempts_per_model - 1:
+                    delay = base_retry_delay * (2**attempt)
+                    logger.warning(
+                        "Gemini API transient error on %s (attempt %d/%d): %s. "
+                        "Retrying in %.1fs...",
+                        model_name,
+                        attempt + 1,
+                        attempts_per_model,
+                        exc,
+                        delay,
+                    )
+                    if delay > 0:
+                        sleep_fn(delay)
+                elif model_idx < len(models) - 1:
+                    next_model = models[model_idx + 1]
+                    logger.warning(
+                        "Gemini model %s exhausted %d attempts (%s). Falling back to %s.",
+                        model_name,
+                        attempts_per_model,
+                        exc,
+                        next_model,
+                    )
+                else:
+                    logger.error(
+                        "All Gemini models exhausted (%s); last error: %s",
+                        ", ".join(models),
+                        exc,
+                    )
+
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("Gemini generation failed without an explicit exception.")
+
+
 def curate_articles(
     candidates: Sequence[ValidatedArticle],
     *,
     limit: int = 3,
     api_key: str | None = None,
     model: str | None = None,
+    fallback_models: Sequence[str] | None = None,
+    max_retries_per_model: int = DEFAULT_MAX_RETRIES_PER_MODEL,
+    base_retry_delay: float = DEFAULT_BASE_RETRY_DELAY,
+    sleep_fn: Callable[[float], None] = time.sleep,
     client: StructuredContentClient | None = None,
 ) -> list[PostDraft]:
-    """Select top `limit` disaster-tech articles via a single Gemini Structured Outputs call.
+    """Select top `limit` disaster-tech articles via Gemini Structured Outputs.
 
-    Verifies X weighted character limit (<= 280) for every draft, retries shortening once via
-    Gemini if any draft overflows, and falls back to deterministic trimming if still over limit.
+    Retries with exponential backoff on 503 UNAVAILABLE / 429 errors, falls back across
+    secondary Gemini models if retries are exhausted, verifies X weighted character limit
+    (<= 280), retries shortening once on overflow, and safely trims if still over limit.
     """
     if not candidates or limit <= 0:
         return []
 
     target_limit = min(limit, len(candidates))
-    resolved_model = model or os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    model_chain = _resolve_model_chain(model, fallback_models)
 
     active_client: StructuredContentClient
     if client is not None:
@@ -323,11 +462,15 @@ def curate_articles(
         active_client = GeminiClientAdapter(api_key=resolved_key)
 
     prompt = _build_curation_prompt(candidates, target_limit)
-    raw_json = active_client.generate_structured(
-        model=resolved_model,
+    raw_json, active_model = _generate_with_retry_and_fallback(
+        active_client,
+        models=model_chain,
         system_instruction=SYSTEM_INSTRUCTION,
         prompt=prompt,
         response_schema=CuratedSelection,
+        max_retries_per_model=max_retries_per_model,
+        base_retry_delay=base_retry_delay,
+        sleep_fn=sleep_fn,
     )
     selection = CuratedSelection.model_validate_json(raw_json)
 
@@ -369,12 +512,18 @@ def curate_articles(
             len(overflows),
             X_MAX_WEIGHTED_LENGTH,
         )
+        # Prefer whichever model just succeeded, keeping remaining fallbacks available
+        shorten_chain = [active_model, *[m for m in model_chain if m != active_model]]
         try:
-            shorten_json = active_client.generate_structured(
-                model=resolved_model,
+            shorten_json, _ = _generate_with_retry_and_fallback(
+                active_client,
+                models=shorten_chain,
                 system_instruction=SYSTEM_INSTRUCTION,
                 prompt=_build_shorten_prompt(overflows),
                 response_schema=ShortenedSelection,
+                max_retries_per_model=max_retries_per_model,
+                base_retry_delay=base_retry_delay,
+                sleep_fn=sleep_fn,
             )
             shortened = ShortenedSelection.model_validate_json(shorten_json)
             for s_item in shortened.items:

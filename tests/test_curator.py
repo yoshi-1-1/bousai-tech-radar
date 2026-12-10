@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
+from google.genai import errors as genai_errors
 from pydantic import BaseModel
 
 from bousai_tech_radar.curator import (
@@ -17,6 +18,7 @@ from bousai_tech_radar.curator import (
     X_URL_WEIGHTED_LENGTH,
     count_x_weighted_length,
     curate_articles,
+    is_retryable_gemini_error,
     trim_post_draft_to_x_limit,
 )
 from bousai_tech_radar.main import build_parser, load_dotenv_file, run_pipeline
@@ -207,6 +209,134 @@ def test_curate_articles_handles_empty_candidates_and_missing_key(
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
         curate_articles([_make_validated(0)], limit=1)
+
+
+def test_is_retryable_gemini_error_classification() -> None:
+    err_503 = genai_errors.ServerError(
+        503, {"error": {"code": 503, "message": "Service unavailable", "status": "UNAVAILABLE"}}
+    )
+    err_429 = genai_errors.ClientError(
+        429,
+        {"error": {"code": 429, "message": "Quota exceeded", "status": "RESOURCE_EXHAUSTED"}},
+    )
+    err_400 = genai_errors.ClientError(
+        400, {"error": {"code": 400, "message": "Invalid argument", "status": "INVALID_ARGUMENT"}}
+    )
+    assert is_retryable_gemini_error(err_503) is True
+    assert is_retryable_gemini_error(err_429) is True
+    assert is_retryable_gemini_error(err_400) is False
+    assert is_retryable_gemini_error(ValueError("bad input")) is False
+
+
+def test_curate_articles_retries_same_model_on_503_with_backoff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_MODELS", raising=False)
+
+    err_503 = genai_errors.ServerError(
+        503, {"error": {"code": 503, "message": "Overloaded", "status": "UNAVAILABLE"}}
+    )
+    success_json = json.dumps(
+        {
+            "items": [
+                {
+                    "article_index": 0,
+                    "headline": "【防災】リトライ成功テスト",
+                    "body": "一時的な503から復旧しました。",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+    fake = FakeGeminiClient([err_503, err_503, success_json])
+    sleeps: list[float] = []
+
+    drafts = curate_articles(
+        [_make_validated(0)],
+        limit=1,
+        max_retries_per_model=2,
+        base_retry_delay=2.0,
+        sleep_fn=sleeps.append,
+        client=fake,
+    )
+
+    assert len(drafts) == 1
+    assert [c["model"] for c in fake.calls] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+    ]
+    assert sleeps == [2.0, 4.0]
+
+
+def test_curate_articles_falls_back_across_models_on_503_and_429(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_MODELS", raising=False)
+
+    err_503 = genai_errors.ServerError(
+        503, {"error": {"code": 503, "message": "Overloaded", "status": "UNAVAILABLE"}}
+    )
+    err_429 = genai_errors.ClientError(
+        429, {"error": {"code": 429, "message": "Rate limited", "status": "RESOURCE_EXHAUSTED"}}
+    )
+    success_json = json.dumps(
+        {
+            "items": [
+                {
+                    "article_index": 0,
+                    "headline": "【衛星通信】フォールバックモデルで選定成功",
+                    "body": "代替モデルへの自動切替により処理を継続しました。",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+    # 2 attempts fail on primary (lite), 2 attempts fail on 3.5-flash, 1st succeeds on 3-flash
+    fake = FakeGeminiClient([err_503, err_503, err_429, err_429, success_json])
+    sleeps: list[float] = []
+
+    drafts = curate_articles(
+        [_make_validated(0)],
+        limit=1,
+        max_retries_per_model=1,
+        base_retry_delay=1.5,
+        sleep_fn=sleeps.append,
+        client=fake,
+    )
+
+    assert len(drafts) == 1
+    assert [c["model"] for c in fake.calls] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3-flash",
+    ]
+    assert sleeps == [1.5, 1.5]
+
+
+def test_curate_articles_fails_fast_on_non_retryable_error() -> None:
+    err_400 = genai_errors.ClientError(
+        400, {"error": {"code": 400, "message": "Bad request", "status": "INVALID_ARGUMENT"}}
+    )
+    fake = FakeGeminiClient([err_400])
+    sleeps: list[float] = []
+
+    with pytest.raises(genai_errors.ClientError):
+        curate_articles(
+            [_make_validated(0)],
+            limit=1,
+            max_retries_per_model=2,
+            base_retry_delay=2.0,
+            sleep_fn=sleeps.append,
+            client=fake,
+        )
+
+    assert len(fake.calls) == 1
+    assert sleeps == []
 
 
 def test_format_discord_messages_produces_copy_friendly_blocks() -> None:
