@@ -2,9 +2,6 @@ name: Bousai Tech Radar
 
 on:
   workflow_dispatch:
-    # Run daily at 22:00 UTC (07:00 JST)
-    - cron: "15 10 * * *"
-  workflow_dispatch:
     inputs:
       dry_run:
         description: "Run in dry-run mode (no Discord post / no history update)"
