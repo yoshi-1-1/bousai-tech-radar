@@ -18,6 +18,7 @@ from bousai_tech_radar.curator import (
     X_URL_WEIGHTED_LENGTH,
     count_x_weighted_length,
     curate_articles,
+    is_model_not_found_error,
     is_retryable_gemini_error,
     trim_post_draft_to_x_limit,
 )
@@ -294,7 +295,7 @@ def test_curate_articles_falls_back_across_models_on_503_and_429(
         },
         ensure_ascii=False,
     )
-    # 2 attempts fail on primary (lite), 2 attempts fail on 3.5-flash, 1st succeeds on 3-flash
+    # 2 attempts fail on primary (lite), 2 attempts fail on 3.6-flash, 1st succeeds on 3.8-flash
     fake = FakeGeminiClient([err_503, err_503, err_429, err_429, success_json])
     sleeps: list[float] = []
 
@@ -311,11 +312,55 @@ def test_curate_articles_falls_back_across_models_on_503_and_429(
     assert [c["model"] for c in fake.calls] == [
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash-lite",
-        "gemini-3.5-flash",
-        "gemini-3.5-flash",
-        "gemini-3-flash",
+        "gemini-3.6-flash",
+        "gemini-3.6-flash",
+        "gemini-3.8-flash",
     ]
     assert sleeps == [1.5, 1.5]
+
+
+def test_curate_articles_falls_back_immediately_on_404_without_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_MODELS", raising=False)
+
+    err_404 = genai_errors.ClientError(
+        404, {"error": {"code": 404, "message": "Model is not found", "status": "NOT_FOUND"}}
+    )
+    assert is_model_not_found_error(err_404) is True
+    assert is_retryable_gemini_error(err_404) is False
+
+    success_json = json.dumps(
+        {
+            "items": [
+                {
+                    "article_index": 0,
+                    "headline": "【防災AI】404発生時に即座に次モデルへフォールバック",
+                    "body": "存在しない・廃止モデルをスキップして処理を継続します。",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+    fake = FakeGeminiClient([err_404, success_json])
+    sleeps: list[float] = []
+
+    drafts = curate_articles(
+        [_make_validated(0)],
+        limit=1,
+        max_retries_per_model=2,
+        base_retry_delay=3.0,
+        sleep_fn=sleeps.append,
+        client=fake,
+    )
+
+    assert len(drafts) == 1
+    assert [c["model"] for c in fake.calls] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+    ]
+    assert sleeps == []
 
 
 def test_curate_articles_fails_fast_on_non_retryable_error() -> None:

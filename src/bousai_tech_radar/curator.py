@@ -19,9 +19,9 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 FALLBACK_GEMINI_MODELS: tuple[str, ...] = (
-    "gemini-3.5-flash",
-    "gemini-3-flash",
-    "gemini-2.5-flash",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-2.5-flash-lite",
 )
 RETRYABLE_HTTP_STATUS_CODES: frozenset[int] = frozenset({429, 503})
 RETRYABLE_ERROR_MARKERS: tuple[str, ...] = (
@@ -32,6 +32,12 @@ RETRYABLE_ERROR_MARKERS: tuple[str, ...] = (
     "too many requests",
     "overloaded",
     "rate limit",
+)
+MODEL_NOT_FOUND_MARKERS: tuple[str, ...] = (
+    "404",
+    "not_found",
+    "is not found",
+    "not found for api version",
 )
 DEFAULT_MAX_RETRIES_PER_MODEL = 2
 DEFAULT_BASE_RETRY_DELAY = 3.0
@@ -312,24 +318,39 @@ def _build_shorten_prompt(overflows: Sequence[tuple[int, PostDraft]]) -> str:
     return "\n".join(lines)
 
 
-def is_retryable_gemini_error(exc: Exception) -> bool:
-    """Return True if an exception indicates a transient 503 UNAVAILABLE or 429 rate-limit error."""
-    if isinstance(exc, genai_errors.APIError):
-        if exc.code in RETRYABLE_HTTP_STATUS_CODES:
-            return True
+def _extract_error_status_code(exc: Exception) -> int | None:
+    if isinstance(exc, genai_errors.APIError) and isinstance(exc.code, int):
+        return exc.code
 
     for attr in ("code", "status_code"):
         val = getattr(exc, attr, None)
-        if isinstance(val, int) and val in RETRYABLE_HTTP_STATUS_CODES:
-            return True
+        if isinstance(val, int):
+            return val
 
     response = getattr(exc, "response", None)
     resp_status = getattr(response, "status_code", None)
-    if isinstance(resp_status, int) and resp_status in RETRYABLE_HTTP_STATUS_CODES:
+    if isinstance(resp_status, int):
+        return resp_status
+    return None
+
+
+def is_retryable_gemini_error(exc: Exception) -> bool:
+    """Return True if an exception indicates a transient 503 UNAVAILABLE or 429 rate-limit error."""
+    status_code = _extract_error_status_code(exc)
+    if status_code in RETRYABLE_HTTP_STATUS_CODES:
         return True
 
     message = str(exc).lower()
     return any(marker in message for marker in RETRYABLE_ERROR_MARKERS)
+
+
+def is_model_not_found_error(exc: Exception) -> bool:
+    """Return True if an exception indicates a 404 NOT_FOUND (invalid/deprecated model)."""
+    if _extract_error_status_code(exc) == 404:
+        return True
+
+    message = str(exc).lower()
+    return any(marker in message for marker in MODEL_NOT_FOUND_MARKERS)
 
 
 def _resolve_model_chain(
@@ -368,6 +389,8 @@ def _generate_with_retry_and_fallback(
 ) -> tuple[str, str]:
     """Call Gemini Structured Outputs with backoff retries on 503/429 and model fallback.
 
+    On 404 NOT_FOUND, immediately falls back to the next model without wasting retries.
+
     Returns:
         Tuple of `(raw_json_text, used_model_name)`.
     """
@@ -388,6 +411,25 @@ def _generate_with_retry_and_fallback(
                 )
                 return raw_json, model_name
             except Exception as exc:
+                if is_model_not_found_error(exc):
+                    last_error = exc
+                    if model_idx < len(models) - 1:
+                        next_model = models[model_idx + 1]
+                        logger.warning(
+                            "Gemini model %s returned 404 NOT_FOUND (%s). "
+                            "Immediately falling back to %s.",
+                            model_name,
+                            exc,
+                            next_model,
+                        )
+                    else:
+                        logger.error(
+                            "All Gemini models exhausted (%s); last error: %s",
+                            ", ".join(models),
+                            exc,
+                        )
+                    break
+
                 if not is_retryable_gemini_error(exc):
                     raise
 
