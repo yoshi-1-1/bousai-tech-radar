@@ -9,12 +9,12 @@
     "enabled": true
   },
   {
-    "id": "urgent_communications",
-    "name": "Urgent Communications",
+    "id": "the_robot_report",
+    "name": "The Robot Report",
     "region": "US",
     "language": "en",
-    "url": "https://urgentcomm.com/rss.xml",
-    "category": "Emergency Communications / Public Safety",
+    "url": "https://www.therobotreport.com/feed/",
+    "category": "Rescue Robots / Autonomous Field Robotics",
     "enabled": true
   },
   {
@@ -27,12 +27,12 @@
     "enabled": true
   },
   {
-    "id": "mit_technology_review",
-    "name": "MIT Technology Review",
+    "id": "ars_technica",
+    "name": "Ars Technica",
     "region": "US",
     "language": "en",
-    "url": "https://www.technologyreview.com/feed/",
-    "category": "Deep Tech / Climate / AI",
+    "url": "https://feeds.arstechnica.com/arstechnica/index",
+    "category": "Science / Space / Climate & Telecom Tech",
     "enabled": true
   },
   {
@@ -72,12 +72,12 @@
     "enabled": true
   },
   {
-    "id": "sifted",
-    "name": "Sifted",
+    "id": "tech_eu",
+    "name": "Tech.eu",
     "region": "EU",
     "language": "en",
-    "url": "https://sifted.eu/feed/",
-    "category": "European Deep Tech Startups",
+    "url": "https://tech.eu/feed/",
+    "category": "European Deep Tech & Climate Startups",
     "enabled": true
   },
   {
@@ -171,12 +171,12 @@
     "enabled": true
   },
   {
-    "id": "nikkei_xtech",
-    "name": "日経クロステック",
+    "id": "drone_jp",
+    "name": "DRONE.jp",
     "region": "JP",
     "language": "ja",
-    "url": "https://xtech.nikkei.com/rss/index.rdf",
-    "category": "IT・インフラ・建設・モビリティ",
+    "url": "https://www.drone.jp/feed",
+    "category": "ドローン・災害救助UAV・ロボティクス",
     "enabled": true
   }
 ]

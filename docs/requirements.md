@@ -24,13 +24,13 @@
    - Discord Webhook（環境変数 `DISCORD_WEBHOOK_URL`）へ、スマホからワンタップでコピーしやすい形式で送信する。
    - CLIオプション：`--dry-run`, `--hours <int>`（デフォルト24）, `--limit <int>`（デフォルト3）。
 
-## 3. 監視対象20メディア
-- **米国（6）**: IEEE Spectrum, Urgent Communications, SpaceNews, MIT Technology Review, TechCrunch, NASA Earth Observatory
-- **欧州（4）**: ESA, Robohub, Sifted, The Register
-- **中国（2）**: KrASIA / 36Kr, DroneXL
+## 3. 監視対象20メディア（無料閲覧可能な一次ソース中心）
+- **米国（6）**: IEEE Spectrum, The Robot Report, SpaceNews, Ars Technica, TechCrunch, NASA Earth Observatory
+- **欧州（4）**: ESA Earth Observation, Robohub, Tech.eu, The Register
+- **中国（2）**: KrASIA, DroneXL
 - **韓国（2）**: ETNews, ZDNET Korea
 - **インド（1）**: Analytics India Magazine
-- **日本（5）**: リスク対策.com, Science Portal (JST), ITmedia NEWS, ケータイ Watch / クラウド Watch (Impress), 日経クロステック
+- **日本（5）**: リスク対策.com, Science Portal (JST), ITmedia NEWS, ケータイ Watch (Impress), DRONE.jp
 
 ## 4. 品質・耐障害性基準
 - Python 3.11+（`.venv`）

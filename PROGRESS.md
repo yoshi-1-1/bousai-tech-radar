@@ -13,7 +13,7 @@
 - `.github/workflows/radar.yml`（毎日 22:00 UTC / 07:00 JST 実行の Cron ＆ `workflow_dispatch` 手動実行、`data/history.json` キャッシュ対応）
 
 ### 1.2 Phase 1: 20メディアRSS収集・重複排除・リンク検証（完了）
-- `config/sources.json`: 全20メディア（US: 6 / EU: 4 / CN: 2 / KR: 2 / IN: 1 / JP: 5）疎通確認済み
+- `config/sources.json`: 全20メディア（US: 6 / EU: 4 / CN: 2 / KR: 2 / IN: 1 / JP: 5）すべて無料閲覧可能・RSS＆記事ページ 200 OK 疎通確認済み（有料会員制・403ブロックの4サイト：日経クロステック / MIT Technology Review / Sifted / Urgent Communications を、DRONE.jp / Ars Technica / Tech.eu / The Robot Report に差し替え済み）
 - `src/bousai_tech_radar/models.py`: Pydantic v2 データモデル（`FeedSource`, `Article`, `ValidationResult`, `ValidatedArticle`, `PostDraft`）
 - `src/bousai_tech_radar/storage.py`: `normalize_url()` / `HistoryStore`
 - `src/bousai_tech_radar/fetcher.py`: 非同期RSS並列取得・XML自動補正・UTC正規化・日英韓中キーワードフィルタ・耐障害性
